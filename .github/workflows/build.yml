@@ -3,17 +3,17 @@ name: Build NieR APK
 on:
   push:
     branches: [main]
-  workflow_dispatch:  # يخليك تشغله يدويًا من تاب Actions
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -23,37 +23,36 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Install Android Workload for .NET
-        run: dotnet workload install android
-
-      - name: Setup Android NDK
+      - name: Setup Android SDK & NDK
         run: |
-          echo "ANDROID_NDK=$env:ANDROID_NDK_LATEST_HOME" >> $env:GITHUB_ENV
-          echo "ANDROID_HOME=$env:ANDROID_SDK_ROOT" >> $env:GITHUB_ENV
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build wine
+          export ANDROID_HOME=$HOME/android-sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          
+          mkdir -p $ANDROID_HOME/cmdline-tools
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q commandlinetools-linux-11076708_latest.zip -d $ANDROID_HOME/cmdline-tools
+          mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+          
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" "platforms;android-34" "build-tools;34.0.0"
+          
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
 
-      - name: Install CMake and Ninja
+      - name: Build shader harness (using pre-installed Docker)
         run: |
-          choco install cmake ninja -y
-          echo "C:\Program Files\CMake\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+            sh games/nier/tools/build_harness_android.sh
 
-      - name: Verify tools
+      - name: Build APK (using Wine to run .cmd script)
         run: |
-          cmake --version
-          ninja --version
-          dotnet --version
-          java -version
-
-      # شغلنا الـ script مباشرة بدون Docker لأن .NET متثبت فوق
-      - name: Build shader harness
-        shell: bash
-        run: |
-          bash games/nier/tools/build_harness_android.sh
-
-      - name: Build APK
-        shell: cmd
-        run: |
-          cd games\nier\tools
-          build_android.cmd -Nce
+          cd games/nier/tools
+          wine cmd /c build_android.cmd -Nce
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
