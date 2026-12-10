@@ -232,6 +232,11 @@ if(ANDROID)
         target_compile_options(${NX_GAME} PRIVATE -O3 -fno-math-errno -fvisibility=hidden -fno-semantic-interposition -march=x86-64-v2 -ffp-contract=off)
     else()
         target_compile_options(${NX_GAME} PRIVATE -O3 -fno-math-errno -mtune=cortex-a76 -fvisibility=hidden -fno-semantic-interposition -march=armv8-a+crypto)
+        
+        # تحسين الأداء الأقصى باستخدام LTO
+        target_compile_options(${NX_GAME} PRIVATE -flto=thin)
+        target_link_options(${NX_GAME} PRIVATE -flto=thin -Wl,--icf=all)
+
         # Custom GPU drivers (Turnip): libadrenotools opens a driver .so the user imported, in place of the system Vulkan
         # driver (platform_android.cpp). Its hook libraries (libhook_impl.so and the three *_hook.so) are packed in the
         # APK next to lib<game>.so (android/build_apk.ps1) and found through the app's nativeLibraryDir.
