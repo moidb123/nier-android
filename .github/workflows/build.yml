@@ -6,10 +6,38 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  # 1. الوظيفة دي بتشتغل على لينكس عشان تبني الـ Shaders بالـ Docker
+  build-shaders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Private Directory & Ryubing Source
+        run: |
+          mkdir -p private/third_party/ryubing
+          curl -L -o private/third_party/ryubing.tar.gz https://codeberg.org/Software_arch/Ryubing/archive/a82350bb77.tar.gz
+          tar -xzf private/third_party/ryubing.tar.gz -C private/third_party/ryubing --strip-components=1
+          mkdir -p private/third_party
+
+      - name: Build Shader Harness (Docker Linux)
+        run: |
+          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+            sh games/nier/tools/build_harness_android.sh
+
+      - name: Upload Compiled Shaders
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-shaders
+          path: private/
+          retention-days: 1
+
+  # 2. الوظيفة دي بتستلم ملفات اللينكس وتشتغل على ويندوز عشان تبني الـ APK
+  build-apk:
+    needs: build-shaders
     runs-on: windows-latest
     steps:
-      - name: Checkout
+      - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -18,48 +46,29 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+      - name: Download Compiled Shaders
+        uses: actions/download-artifact@v4
         with:
-          dotnet-version: '10.0.x'
+          name: compiled-shaders
+          path: private/
 
-      # 1. تجهيز مجلدات private وسورس Ryubing (عشان الـ Docker ميقعش)
-      - name: Setup Private Directory & Ryubing Source
-        shell: bash
-        run: |
-          mkdir -p private/third_party/ryubing
-          curl -L -o private/third_party/ryubing.tar.gz https://codeberg.org/Software_arch/Ryubing/archive/a82350bb77.tar.gz
-          tar -xzf private/third_party/ryubing.tar.gz -C private/third_party/ryubing --strip-components=1
-          mkdir -p private/third_party
-
-      # 2. بناء الـ Shader Harness باستخدام Docker (شغال على سيرفرات ويندوز)
-      - name: Build Shader Harness (Docker)
-        shell: bash
-        run: |
-          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
-            sh games/nier/tools/build_harness_android.sh
-
-      # 3. تجهيز مسار الـ Android SDK الموجود أصلاً في سيرفرات ويندوز
       - name: Setup Android Environment
         shell: bash
         run: |
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_NDK=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
 
-      # 4. بناء الـ APK (هيشتغل Native على ويندوز بدون Wine)
       - name: Build APK
         shell: cmd
         run: |
           cd games\nier\tools
           build_android.cmd -Nce
 
-      # 5. عرض مسار الـ APK (للتأكد إنه اتبني)
       - name: Find APK
         shell: bash
-        run: |
-          find private -name "*.apk" || echo "No APK found"
+        run: find private -name "*.apk"
 
-      # 6. رفع الـ APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
