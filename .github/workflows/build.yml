@@ -13,7 +13,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -23,10 +23,28 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Setup Android SDK & NDK
+      - name: Install System Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build wine
+
+      # 1. تجهيز مجلد private والمكتبات الناقصة (Ryubing) عشان الـ Shader Harness يشتغل
+      - name: Setup Private Directory & Ryubing Source
+        run: |
+          mkdir -p private/third_party/ryubing
+          curl -L -o private/third_party/ryubing.tar.gz https://codeberg.org/Software_arch/Ryubing/archive/a82350bb77.tar.gz
+          tar -xzf private/third_party/ryubing.tar.gz -C private/third_party/ryubing --strip-components=1
+          mkdir -p private/third_party # تأكيد إن المجلد ده موجود عشان سكريبت الـ Docker ميفشلش
+
+      # 2. بناء الـ Shader Harness باستخدام Docker
+      - name: Build Shader Harness
+        run: |
+          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+            sh games/nier/tools/build_harness_android.sh
+
+      # 3. تجهيز Android SDK & NDK
+      - name: Setup Android SDK & NDK
+        run: |
           export ANDROID_HOME=$HOME/android-sdk
           export ANDROID_SDK_ROOT=$ANDROID_HOME
           echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
@@ -44,16 +62,13 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
 
-      - name: Build shader harness (using pre-installed Docker)
-        run: |
-          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
-            sh games/nier/tools/build_harness_android.sh
-
-      - name: Build APK (using Wine to run .cmd script)
+      # 4. بناء الـ APK (باستخدام Wine)
+      - name: Build APK
         run: |
           cd games/nier/tools
           wine cmd /c build_android.cmd -Nce
 
+      # 5. رفع الـ APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
