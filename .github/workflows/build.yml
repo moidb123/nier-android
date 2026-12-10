@@ -20,16 +20,20 @@ jobs:
           mkdir -p private/third_party
 
       - name: Build Shader Harness (Docker Linux)
-        # هنا ضفنا -u $(id -u):$(id -g) عشان نحل مشكلة الـ Permission
+        # شيلنا -u عشان السكريبت يقدر ينزل unzip ويعمل build صح
         run: |
-          docker run --rm -u $(id -u):$(id -g) -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
             sh games/nier/tools/build_harness_android.sh
+
+      - name: Fix Permissions
+        # بنرجع ملكية الملفات لليوزر بتاعنا عشان نرفعها من غير EACCES
+        run: sudo chown -R $(id -u):$(id -g) private/
 
       - name: Upload Compiled Shaders
         uses: actions/upload-artifact@v4
         with:
           name: compiled-shaders
-          # هنا استثنينا الـ NDK عشان منرفعش 12000 ملف مش محتاجينهم
+          # استثنينا الـ NDK عشان منرفعش 12000 ملف ملهمش لازمة
           path: |
             private/
             !private/third_party/android-ndk-r28c-linux/
