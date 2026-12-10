@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,52 +23,43 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Install System Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build wine
-
-      # 1. تجهيز مجلد private والمكتبات الناقصة (Ryubing) عشان الـ Shader Harness يشتغل
+      # 1. تجهيز مجلدات private وسورس Ryubing (عشان الـ Docker ميقعش)
       - name: Setup Private Directory & Ryubing Source
+        shell: bash
         run: |
           mkdir -p private/third_party/ryubing
           curl -L -o private/third_party/ryubing.tar.gz https://codeberg.org/Software_arch/Ryubing/archive/a82350bb77.tar.gz
           tar -xzf private/third_party/ryubing.tar.gz -C private/third_party/ryubing --strip-components=1
-          mkdir -p private/third_party # تأكيد إن المجلد ده موجود عشان سكريبت الـ Docker ميفشلش
+          mkdir -p private/third_party
 
-      # 2. بناء الـ Shader Harness باستخدام Docker
-      - name: Build Shader Harness
+      # 2. بناء الـ Shader Harness باستخدام Docker (شغال على سيرفرات ويندوز)
+      - name: Build Shader Harness (Docker)
+        shell: bash
         run: |
           docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
             sh games/nier/tools/build_harness_android.sh
 
-      # 3. تجهيز Android SDK & NDK
-      - name: Setup Android SDK & NDK
+      # 3. تجهيز مسار الـ Android SDK الموجود أصلاً في سيرفرات ويندوز
+      - name: Setup Android Environment
+        shell: bash
         run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          
-          mkdir -p $ANDROID_HOME/cmdline-tools
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q commandlinetools-linux-11076708_latest.zip -d $ANDROID_HOME/cmdline-tools
-          mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
-          
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" "platforms;android-34" "build-tools;34.0.0"
-          
-          echo "ANDROID_NDK=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_NDK=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
 
-      # 4. بناء الـ APK (باستخدام Wine)
+      # 4. بناء الـ APK (هيشتغل Native على ويندوز بدون Wine)
       - name: Build APK
+        shell: cmd
         run: |
-          cd games/nier/tools
-          wine cmd /c build_android.cmd -Nce
+          cd games\nier\tools
+          build_android.cmd -Nce
 
-      # 5. رفع الـ APK
+      # 5. عرض مسار الـ APK (للتأكد إنه اتبني)
+      - name: Find APK
+        shell: bash
+        run: |
+          find private -name "*.apk" || echo "No APK found"
+
+      # 6. رفع الـ APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
