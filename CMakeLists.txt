@@ -185,7 +185,6 @@ set(NX_RUNTIME_SOURCES
     runtime/src/nvn/nvn_spirv_clip.cpp
     runtime/src/nvn/nvn_ultrawide.cpp
     runtime/src/nvn/nvn_present.cpp
-    runtime/src/nvn/nvn_pipeline_cache.cpp
     runtime/src/nvn/nvn_bc.cpp
     runtime/src/nvn/nvn_draw.cpp
     runtime/src/nvn/nvn_sets.cpp
@@ -230,9 +229,9 @@ if(ANDROID)
         COMPILE_DEFINITIONS "ANativeActivity_onCreate=glue_ANativeActivity_onCreate")
     target_link_libraries(${NX_GAME} PRIVATE ${NX_GAME_LIBS} android log aaudio mediandk)
     if(ANDROID_ABI STREQUAL "x86_64")
-        target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -fno-semantic-interposition -march=x86-64-v2 -ffp-contract=off)
+        target_compile_options(${NX_GAME} PRIVATE -O3 -fno-math-errno -fvisibility=hidden -fno-semantic-interposition -march=x86-64-v2 -ffp-contract=off)
     else()
-        target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -fno-semantic-interposition -march=armv8-a+crypto)
+        target_compile_options(${NX_GAME} PRIVATE -O3 -fno-math-errno -mtune=cortex-a76 -fvisibility=hidden -fno-semantic-interposition -march=armv8-a+crypto)
         # Custom GPU drivers (Turnip): libadrenotools opens a driver .so the user imported, in place of the system Vulkan
         # driver (platform_android.cpp). Its hook libraries (libhook_impl.so and the three *_hook.so) are packed in the
         # APK next to lib<game>.so (android/build_apk.ps1) and found through the app's nativeLibraryDir.
@@ -299,7 +298,7 @@ if(ANDROID AND NX_GAME STREQUAL "nier")
     add_library(nierimport SHARED games/nier/import/nier_import_jni.cpp games/nier/import/nier_shaders.cpp
         "${NX_IMPORTER_DIR}/nximport.cpp" "${NX_IMPORTER_DIR}/nxcrypto.cpp")
     target_include_directories(nierimport PRIVATE "${NX_IMPORTER_DIR}" games/nier/import)
-    target_compile_options(nierimport PRIVATE -O2 -fvisibility=hidden -march=armv8-a+crypto)
+    target_compile_options(nierimport PRIVATE -O3 -fvisibility=hidden -march=armv8-a+crypto)
     target_link_libraries(nierimport PRIVATE log dl)
     target_link_options(nierimport PRIVATE -Wl,-z,max-page-size=16384)
 endif()
