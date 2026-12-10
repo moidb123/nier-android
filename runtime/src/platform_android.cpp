@@ -17,6 +17,30 @@
 #include <jni.h>
 #include <pthread.h>
 #include <sched.h>
+
+// ... جوه دالة تشغيل اللعبة (اللي بتتنفذ على الـ Main Thread) ...
+
+void SetBigCoreAffinity() {
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+    
+    // Snapdragon 685: الأنوية القوية (Cortex-A73) غالباً من 4 إلى 7
+    // (بنحط 4,5,6,7 عشان نضمن إننا على الأنوية الكبيرة)
+    for (int i = 4; i <= 7; ++i) {
+        CPU_SET(i, &cpuset);
+    }
+    
+    pthread_t current_thread = pthread_self();
+    int result = pthread_setaffinity_np(current_thread, sizeof(cpu_set_t), &cpuset);
+    
+    if (result != 0) {
+        // ممكن نطبع لوج هنا لو حبينا نتأكد
+        // __android_log_print(ANDROID_LOG_INFO, "NieR", "Failed to set affinity");
+    }
+}
+
+// استدعي الدالة دي في بداية الـ game loop أو في الـ thread الرئيسي
+SetBigCoreAffinity();
 #include <signal.h>
 #include <sys/mman.h>
 #include <time.h>
