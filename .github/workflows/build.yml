@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  # 1. الوظيفة دي بتشتغل على لينكس عشان تبني الـ Shaders بالـ Docker
   build-shaders:
     runs-on: ubuntu-latest
     steps:
@@ -21,18 +20,21 @@ jobs:
           mkdir -p private/third_party
 
       - name: Build Shader Harness (Docker Linux)
+        # هنا ضفنا -u $(id -u):$(id -g) عشان نحل مشكلة الـ Permission
         run: |
-          docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+          docker run --rm -u $(id -u):$(id -g) -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
             sh games/nier/tools/build_harness_android.sh
 
       - name: Upload Compiled Shaders
         uses: actions/upload-artifact@v4
         with:
           name: compiled-shaders
-          path: private/
+          # هنا استثنينا الـ NDK عشان منرفعش 12000 ملف مش محتاجينهم
+          path: |
+            private/
+            !private/third_party/android-ndk-r28c-linux/
           retention-days: 1
 
-  # 2. الوظيفة دي بتستلم ملفات اللينكس وتشتغل على ويندوز عشان تبني الـ APK
   build-apk:
     needs: build-shaders
     runs-on: windows-latest
