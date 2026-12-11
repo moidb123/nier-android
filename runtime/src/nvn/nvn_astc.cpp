@@ -317,7 +317,7 @@ bool error_block(uint32_t bw, uint32_t bh, uint8_t* rgba) {
 
 }  // namespace
 
-bool astc_decode_block(const uint8_t* src, uint32_t bw, uint32_t bh, bool srgb, uint8_t* rgba) {
+bool astc_decode_block(const uint8_t* __restrict src, uint32_t bw, uint32_t bh, bool srgb, uint8_t* __restrict rgba) {
     Block b;
     std::memcpy(b.w, src, 16);
     const uint32_t mode = b.get(0, 11);
