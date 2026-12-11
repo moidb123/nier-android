@@ -149,8 +149,14 @@ GpuImage* image_of(uint64_t guest) {
                   : aspect == 2 ? VK_IMAGE_ASPECT_STENCIL_BIT
                                 : VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
     bool one_d = vk_1d_images() && (t->target == 0 || t->target == 3);  // else 2D images of height 1 (G8)
-    img->width = std::max(1u, t->width);
-    img->height = (t->target == 0 || t->target == 3) && !one_d ? 1u : std::max(1u, t->height);
+   img->width = std::max(1u, t->width);
+img->height = (t->target == 0 || t->target == 3) && !one_d ? 1u : std::max(1u, t->height);
+
+// إجبار الدقة على 360p لتخفيف الحمل على كرت الشاشة
+if (img->width > 640 && img->height > 360) {
+    img->width = 640;
+    img->height = 360;
+}
     img->levels = std::max(1u, t->levels);
     if (hud_1080_texture(*t)) img->hud = true, img->width = uint32_t(hud_up(1280)), img->height = uint32_t(hud_up(720));
     uint32_t depth = std::max(1u, t->target == 3 && !one_d && t->depth <= 1 ? t->height : t->depth);  // GL-style layers
