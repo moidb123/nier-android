@@ -286,7 +286,10 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img, uint64_
                                  copies.data());
         return;
     }
-    if (astc_decoded(t.format)) {  // RGBA8 texels from here on
+    // --- تعديل جديد: التحقق مما إذا كانت صيغة كرت الشاشة (Vulkan) هي ASTC فعلاً ---
+    bool is_astc_vk = (img.format >= VK_FORMAT_ASTC_4x4_UNORM_BLOCK && img.format <= VK_FORMAT_ASTC_12x12_SRGB_BLOCK);
+
+    if (astc_decoded(t.format) && !is_astc_vk) {  // RGBA8 texels from here on
         decode_astc(t.format, linear, levels, layers, bw, bh);
         bw = bh = 1, bytes = host_bytes = 4;
     }
@@ -329,12 +332,16 @@ bool upload_region(VkCommandBuffer cb, const Texture& t, GpuImage& img, uint32_t
     const bool widen = t.format == 0x3f && img.format == VK_FORMAT_R16G16B16A16_SFLOAT && !img.alpha_from_r;
     Upload u;
     uint32_t texel_w = bw, texel_h = bh;  // the staged data's block, in texels
+    
+    // --- تعديل جديد: التحقق مما إذا كانت صيغة كرت الشاشة (Vulkan) هي ASTC فعلاً ---
+    bool is_astc_vk = (img.format >= VK_FORMAT_ASTC_4x4_UNORM_BLOCK && img.format <= VK_FORMAT_ASTC_12x12_SRGB_BLOCK);
+
     if (bc_host_decode(t.format)) {
         uint32_t tb = bc_decoded_bytes(t.format);
         u = texture_stage(uint64_t(w) * h * d * tb);
         bc_decode(t.format, src, w, h, d, u.ptr);
         texel_w = texel_h = 1;
-    } else if (astc_decoded(t.format)) {
+    } else if (astc_decoded(t.format) && !is_astc_vk) {
         u = texture_stage(uint64_t(w) * h * d * 4);
         astc_decode_image(src, w, h, d, bw, bh, t.format >= 0x87, u.ptr);
         texel_w = texel_h = 1;
